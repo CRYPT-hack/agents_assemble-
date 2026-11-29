@@ -32,8 +32,23 @@ Agents do not use this API — they use the [coordination tools](tools.md). This
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
 | `GET` | `/api/messages` | `?limit=100` | Recent traffic, newest first |
-| `POST` | `/api/messages` | `{ from?, to?, channel?, subject, body?, priority? }` | The message. `from` defaults to `workspace`, and must name a real member or the workspace itself |
+| `POST` | `/api/messages` | `{ from?, to?, channel?, subject, body?, priority?, attachments? }` | The message. `from` defaults to `workspace`, and must name a real member or the workspace itself |
 | `GET` | `/api/threads/:threadId` | | One conversation, oldest first |
+
+`attachments` takes ids from `POST /api/attachments`. Each one is bound to the message and its absolute path is appended to the body, so the recipient can open the file; ids that are unknown, or that another message already carried, are dropped.
+
+## Attachments
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| `GET` | `/api/attachments` | | `{ pending, accepts, maxBytes }` — uploads not yet sent with a message |
+| `POST` | `/api/attachments` | `{ name, mediaType, data, uploadedBy? }` | The stored attachment, including the path it was written to |
+| `GET` | `/api/attachments/:id/raw` | `?token=` | The bytes |
+| `DELETE` | `/api/attachments/:id` | | Forgets the row and deletes the file |
+
+`data` is base64. Images, PDFs and text files are accepted, up to 16MB; anything else is a `400`, because these bytes are written inside the repository and served back to a browser.
+
+`/raw` takes the token in the query string, since an `<img>` carries no headers of yours. It answers with `nosniff`, a `default-src 'none'; sandbox` policy, and `Content-Disposition: inline` only for PNG, JPEG, GIF and WebP — an SVG can carry script, so it downloads.
 
 ## Board
 

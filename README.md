@@ -17,6 +17,7 @@ Running several coding agents on one repository today means several terminals, s
 - **Non-colliding** — advisory file leases. An agent declares intent before editing, and is told who is already in there.
 - **Shared plan** — one task board every agent reads from and writes to, with claims that only one agent can win.
 - **Watchable** — your own terminal becomes the workspace: a pane per agent, wired to the others by the messages actually passing between them. A browser console shows the same thing if you prefer one.
+- **Visual** — in the browser, paste or drop a screenshot and it reaches an agent as a file on disk it can open. A terminal cannot show you a broken layout; this is the half of the work that needs eyes.
 
 ## Quick start
 
@@ -36,7 +37,13 @@ From inside the repository you want the crew to work on:
 assemble init
 ```
 
-Then hand the terminal over:
+Then open the workspace in a browser:
+
+```bash
+assemble web
+```
+
+Or hand the terminal over instead:
 
 ```bash
 assemble up
@@ -129,7 +136,17 @@ It runs on the alternate screen, so quitting leaves your scrollback exactly as i
 
 ### In a browser instead
 
-The same workspace is served at `http://127.0.0.1:4319` the whole time — a canvas of draggable terminal windows with the same wires, plus panels for the feed, the board, the claims and the event log. `assemble up --web` skips the terminal takeover and serves only that, which is what you want under a process manager.
+`assemble web` serves the same workspace at `http://127.0.0.1:4319` and opens a tab on it: a canvas of draggable terminal windows with the same wires, plus panels for the feed, the board, the claims and the event log. It is the same crew, the same bus and the same branches — only the window differs. (`assemble up --web` does the same without launching a browser, which is what you want under a process manager.)
+
+**Pictures.** The console takes files, which is the one thing the terminal cannot do. Paste a screenshot anywhere on the page, drop a file onto it, or use `+ file`. What you attach appears in a tray above the command line, addressed, so you can see where it is about to go. Then say something and press enter:
+
+```
+the header wraps at this width        → claude-1, with the screenshot
+```
+
+The file is written into `.assemble/attachments/` and the message the agent receives names its absolute path, so the agent opens it with the file tools it already has. Nothing had to be taught to an agent for this to work, and it works the same for every agent in the catalog — including the ones that do not speak MCP, which read it out of their own terminal.
+
+Images, PDFs, and text files are accepted, up to 16MB. Anything else is refused: these bytes are written inside your repository and served back to your browser, so the list of what may be uploaded is deliberately short.
 
 ## Command line
 
@@ -137,6 +154,7 @@ The same workspace is served at `http://127.0.0.1:4319` the whole time — a can
 | --- | --- |
 | `assemble init` | Prepare the repository for a crew |
 | `assemble up` | Run the workspace: agents, bus and console |
+| `assemble web` | Open the workspace in a browser, where pictures work |
 | `assemble add <agent>` | Enlist an agent and start it |
 | `assemble ls` | Who is in the crew and what they are doing |
 | `assemble agents` | Which agents this build knows how to run |
