@@ -56,6 +56,13 @@ export const api = {
   tasks: () => request<{ tasks: Task[]; counts: Record<string, number> }>('/api/tasks'),
   leases: () => request<{ leases: Lease[] }>('/api/leases'),
 
+  /** Start a whole crew on one idea: roles, briefings and the first handover. */
+  kickoff: (body: { idea: string; crew: Array<{ agentId: string; role: string }> }) =>
+    request<{ members: Member[]; manager?: Member }>('/api/kickoff', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   enlist: (body: { agentId: string; mission: string; start: boolean }) =>
     request<{ member: Member; started: boolean }>('/api/members', {
       method: 'POST',

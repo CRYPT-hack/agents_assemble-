@@ -202,8 +202,8 @@ export function App(): JSX.Element {
           busy={busy}
           {...(live.snapshot?.config.repoRoot ? { repoRoot: live.snapshot.config.repoRoot } : {})}
           {...(live.snapshot?.config.baseBranch ? { baseBranch: live.snapshot.config.baseBranch } : {})}
-          onEnlist={(agentId, mission) =>
-            void act(() => api.enlist({ agentId, mission, start: true }), `${agentId} enlisted`)
+          onKickoff={(idea, crew) =>
+            void act(() => api.kickoff({ idea, crew }), `crew assembled on: ${idea}`)
           }
         />
         {notice ? <div className="toast">{notice}</div> : null}

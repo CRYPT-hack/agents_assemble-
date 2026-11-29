@@ -24,6 +24,22 @@ import type { Runtime } from './runtime.js';
 /** How long a member is left alone after being woken. */
 const QUIET_MS = 5000;
 
+/** The most of one message that is worth typing at somebody. */
+const RELAY_LIMIT = 240;
+
+/**
+ * Flatten text to something safe to type at a terminal.
+ *
+ * Every newline written to a pty is a line submitted to whatever is reading
+ * it. A message relayed with its paragraphs intact is a message submitted a
+ * paragraph at a time, which is how a shell ends up sitting on a continuation
+ * prompt and an agent ends up answering half a question.
+ */
+function oneLine(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > RELAY_LIMIT ? `${flat.slice(0, RELAY_LIMIT - 1)}\u2026` : flat;
+}
+
 interface Pending {
   messages: number;
   from: Set<string>;
@@ -121,6 +137,15 @@ export class Nudger {
         continue;
       }
 
+      // Some members must never be typed at. `promptMode: 'none'` means this
+      // member's stdin is not a prompt -- for a plain shell it is a command
+      // line, and a message body written to it would be executed rather than
+      // read. Their mail waits in the workspace for the operator to relay.
+      if (!this.typeable(handle)) {
+        this.pending.delete(handle);
+        continue;
+      }
+
       // Still inside its quiet window: hold what has arrived and fold it into
       // the next knock rather than typing at it twice.
       if (now - (this.lastWoken.get(handle) ?? 0) < this.quietMs) continue;
@@ -150,6 +175,18 @@ export class Nudger {
    * that cannot speak the bus is handed the mail itself -- it has no way to
    * ask for it, and mail it can never reach may as well not exist.
    */
+  /** May the workspace put characters into this member's terminal at all? */
+  private typeable(handle: string): boolean {
+    const spec = this.specFor(handle);
+    return spec !== undefined && spec.promptMode !== 'none';
+  }
+
+  private specFor(handle: string): ReturnType<typeof resolveAgent> | undefined {
+    const member = this.workspace.crew.list().find((candidate) => candidate.handle === handle);
+    if (!member) return undefined;
+    return resolveAgent(member.agentId, this.workspace.config.agents?.[member.agentId] ?? {});
+  }
+
   private compose(handle: string, pending: Pending): string {
     const member = this.workspace.crew.list().find((candidate) => candidate.handle === handle);
     if (!member) return '';
@@ -167,9 +204,10 @@ export class Nudger {
             'Call check_inbox to read them, then answer with reply_to_message.',
         );
       } else {
-        for (const item of this.workspace.bus.readInbox(handle, 10)) {
-          const body = item.body.trim() === '' ? '' : `\n${item.body.trim()}`;
-          parts.push(`[assemble] ${item.from} says: ${item.subject}${body}`);
+        // It cannot fetch its own mail, so it is handed the mail -- one line
+        // each, because a newline typed at a terminal is a submitted line.
+        for (const item of this.workspace.bus.readInbox(handle, 5)) {
+          parts.push(`[assemble] ${item.from} says: ${oneLine(`${item.subject} ${item.body}`)}`);
         }
       }
     }

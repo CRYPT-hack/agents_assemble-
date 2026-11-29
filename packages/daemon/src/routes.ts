@@ -8,12 +8,14 @@ import {
   changedFiles,
   isInlineType,
   status as gitStatus,
+  type MemberRole,
   type MessagePriority,
   type TaskStatus,
   type Workspace,
 } from '@assemble/core';
 
 import { Router, sendJson } from './http.js';
+import { kickoff, type KickoffMember } from './kickoff.js';
 import type { Runtime } from './runtime.js';
 import { ptyAvailable } from './terminal.js';
 
@@ -77,10 +79,33 @@ export function buildRouter(workspace: Workspace, runtime: Runtime): Router {
     sendJson(response, 200, { members });
   });
 
+  /**
+   * Start a whole crew on one idea.
+   *
+   * The console's main door: say the goal once, say who plays what, and the
+   * workspace does the enlisting, the briefing and the first handover.
+   */
+  router.post('/api/kickoff', async (_request, response, { body }) => {
+    const crew = Array.isArray(body['crew']) ? (body['crew'] as KickoffMember[]) : [];
+
+    const result = await kickoff(workspace, runtime, {
+      idea: required(body, 'idea'),
+      crew: crew.map((entry) => ({
+        agentId: str(entry?.agentId),
+        ...(entry?.role ? { role: entry.role } : {}),
+        ...(entry?.handle ? { handle: entry.handle } : {}),
+      })),
+      ...(body['start'] === false ? { start: false } : {}),
+    });
+
+    sendJson(response, 201, result);
+  });
+
   router.post('/api/members', async (_request, response, { body }) => {
     const result = await workspace.crew.enlist({
       agentId: required(body, 'agentId'),
       mission: str(body['mission']),
+      ...(typeof body['role'] === 'string' ? { role: body['role'] as MemberRole } : {}),
       ...(typeof body['handle'] === 'string' ? { handle: body['handle'] } : {}),
       ...(typeof body['base'] === 'string' ? { base: body['base'] } : {}),
     });

@@ -1,10 +1,14 @@
 /** Shapes the daemon sends. Kept narrow: the console only reads. */
 
+/** Standing in the crew, as distinct from the job in hand. */
+export type MemberRole = 'manager' | 'builder' | 'reviewer' | 'free';
+
 export interface Member {
   id: string;
   handle: string;
   agentId: string;
   mission: string;
+  role: MemberRole;
   status: string;
   worktree: string;
   branch: string;

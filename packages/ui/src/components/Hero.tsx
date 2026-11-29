@@ -1,14 +1,37 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 
-import type { Agent } from '../types';
+import type { Agent, MemberRole } from '../types';
+
+export interface CrewSeat {
+  agentId: string;
+  role: MemberRole;
+}
 
 interface Props {
   agents: Agent[];
   busy: boolean;
   repoRoot?: string;
   baseBranch?: string;
-  onEnlist(agentId: string, mission: string): void;
+  onKickoff(idea: string, crew: CrewSeat[]): void;
+}
+
+const ROLES: Array<{ id: MemberRole; label: string; blurb: string }> = [
+  { id: 'manager', label: 'manager', blurb: 'breaks the idea up and hands it out' },
+  { id: 'builder', label: 'builder', blurb: 'takes the work and writes it' },
+  { id: 'reviewer', label: 'reviewer', blurb: 'reads it back before it is called done' },
+  { id: 'free', label: 'no role', blurb: 'works alone on what you say' },
+];
+
+/** The crew most people want, when the agents for it are installed. */
+function defaultSeats(agents: Agent[]): CrewSeat[] {
+  const has = (id: string): boolean => agents.some((agent) => agent.id === id);
+  const first = agents[0]?.id ?? 'claude';
+
+  return [
+    { agentId: has('claude') ? 'claude' : first, role: 'manager' },
+    { agentId: has('codex') ? 'codex' : (agents[1]?.id ?? first), role: 'builder' },
+  ];
 }
 
 /**
@@ -18,14 +41,37 @@ interface Props {
  * will take once agents are running, so the first thing the operator sees is
  * the mental model, and the form under it is how they get there.
  */
-export function Hero({ agents, busy, repoRoot, baseBranch, onEnlist }: Props): JSX.Element {
-  const [agentId, setAgentId] = useState(agents[0]?.id ?? 'claude');
-  const [mission, setMission] = useState('');
+export function Hero({ agents, busy, repoRoot, baseBranch, onKickoff }: Props): JSX.Element {
+  const [idea, setIdea] = useState('');
+  const [seats, setSeats] = useState<CrewSeat[]>(() => defaultSeats(agents));
+
+  // The agent list arrives a moment after the page does, so the default crew
+  // is seeded again the first time it turns up.
+  const [seeded, setSeeded] = useState(agents.length > 0);
+  if (!seeded && agents.length > 0) {
+    setSeats(defaultSeats(agents));
+    setSeeded(true);
+  }
+
+  const managers = seats.filter((seat) => seat.role === 'manager').length;
+
+  const setSeat = (index: number, patch: Partial<CrewSeat>): void => {
+    setSeats((current) =>
+      current.map((seat, at) => {
+        // One manager, or none. Choosing a second moves the hat rather than
+        // refusing the click.
+        if (at !== index) {
+          return patch.role === 'manager' && seat.role === 'manager' ? { ...seat, role: 'builder' } : seat;
+        }
+        return { ...seat, ...patch };
+      }),
+    );
+  };
 
   const submit = (event: React.FormEvent): void => {
     event.preventDefault();
-    onEnlist(agentId, mission.trim());
-    setMission('');
+    if (idea.trim() === '' || seats.length === 0) return;
+    onKickoff(idea.trim(), seats);
   };
 
   return (
@@ -49,40 +95,96 @@ export function Hero({ agents, busy, repoRoot, baseBranch, onEnlist }: Props): J
           file it can open.
         </p>
 
-        <HeroDiagram />
-
         <form className="hero-launch" onSubmit={submit}>
-          <div className="hero-agents">
-            {agents.map((agent) => (
-              <button
-                type="button"
-                key={agent.id}
-                className={`chip${agent.id === agentId ? ' on' : ''}`}
-                onClick={() => setAgentId(agent.id)}
-                // The title would otherwise become this button's whole
-                // accessible name, leaving a dozen of them all called
-                // "Speaks the bus".
-                aria-label={`${agent.name} — ${agent.speaksMcp ? 'speaks the bus' : 'runs, but cannot talk to the others'}`}
-                aria-pressed={agent.id === agentId}
-                title={agent.speaksMcp ? 'Speaks the bus' : 'Runs, but cannot talk to the others'}
-              >
-                {agent.name}
-                {agent.speaksMcp ? null : <span className="mute">no bus</span>}
-              </button>
-            ))}
+          <label className="hero-label" htmlFor="idea">
+            the idea
+          </label>
+          <textarea
+            id="idea"
+            className="hero-idea"
+            rows={3}
+            value={idea}
+            placeholder="what should the crew build? say it once, in your own words"
+            onChange={(event) => setIdea(event.target.value)}
+          />
+
+          <div className="hero-crewhead">
+            <span className="hero-label">the crew</span>
+            {managers === 0 ? (
+              <span className="hero-warn">nobody is managing — they will each work alone</span>
+            ) : (
+              <span className="hint">the manager gets the idea and hands out the pieces</span>
+            )}
+          </div>
+
+          <div className="seats">
+            {seats.map((seat, index) => {
+              const agent = agents.find((candidate) => candidate.id === seat.agentId);
+
+              return (
+                <div className="seat" key={index}>
+                  <select
+                    aria-label={`agent in seat ${index + 1}`}
+                    value={seat.agentId}
+                    onChange={(event) => setSeat(index, { agentId: event.target.value })}
+                  >
+                    {agents.map((candidate) => (
+                      <option key={candidate.id} value={candidate.id}>
+                        {candidate.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label={`role in seat ${index + 1}`}
+                    value={seat.role}
+                    onChange={(event) => setSeat(index, { role: event.target.value as MemberRole })}
+                  >
+                    {ROLES.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <span className="seat-blurb">
+                    {agent && !agent.speaksMcp
+                      ? 'runs, but cannot talk to the others'
+                      : (ROLES.find((role) => role.id === seat.role)?.blurb ?? '')}
+                  </span>
+
+                  <button
+                    type="button"
+                    className="chip-x"
+                    title="Remove this seat"
+                    aria-label={`remove seat ${index + 1}`}
+                    onClick={() => setSeats((current) => current.filter((_, at) => at !== index))}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
           <div className="hero-row">
-            <input
-              value={mission}
-              placeholder="what should it work on?"
-              onChange={(event) => setMission(event.target.value)}
-            />
-            <button className="primary" type="submit" disabled={busy}>
-              {busy ? 'assembling…' : 'assemble'}
+            <button
+              type="button"
+              className="ghost"
+              onClick={() =>
+                setSeats((current) => [...current, { agentId: agents[0]?.id ?? 'claude', role: 'builder' }])
+              }
+            >
+              + another agent
+            </button>
+
+            <button className="primary" type="submit" disabled={busy || idea.trim() === '' || seats.length === 0}>
+              {busy ? 'assembling…' : 'assemble the crew'}
             </button>
           </div>
         </form>
+
+        <HeroDiagram />
 
         {repoRoot ? <p className="hero-foot">{repoRoot}</p> : null}
       </div>

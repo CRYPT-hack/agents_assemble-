@@ -93,14 +93,54 @@ describe('waking an agent that has been spoken to', () => {
     assert.equal(runtime.typed.length, 0, 'a broadcast wakes nobody');
   });
 
-  it('hands the message itself to an agent that cannot fetch it', () => {
-    workspace.bus.send({ from: 'boss', to: ['plain'], subject: 'look at the logs', body: 'in /tmp/run.log' });
+  it('never types at a member whose stdin is a command line', () => {
+    // A plain shell reads commands, not prompts. Writing a message body into
+    // it would run the message. Its mail waits for the operator instead.
+    workspace.bus.send({ from: 'boss', to: ['plain'], subject: 'rm -rf /', body: 'do not run this' });
     nudger.tick();
 
-    const typed = runtime.typedAt('plain');
+    assert.equal(runtime.typedAt('plain'), '', 'nothing was typed at the shell');
+    assert.equal(workspace.bus.unreadCount('plain') > 0, true, 'and the mail is still waiting');
+  });
+
+  it('hands the message itself to a promptable agent that cannot fetch it', async () => {
+    await workspace.crew.enlist({
+      agentId: 'aider',
+      handle: 'nobus',
+      role: 'builder',
+      mission: 'no bus, but takes a prompt',
+    });
+    runtime.live.add('nobus');
+
+    workspace.bus.send({ from: 'boss', to: ['nobus'], subject: 'look at the logs', body: 'in /tmp/run.log' });
+    nudger.tick();
+
+    const typed = runtime.typedAt('nobus');
     assert.match(typed, /boss says: look at the logs/);
     assert.match(typed, /in \/tmp\/run\.log/);
     assert.ok(!typed.includes('check_inbox'), 'it has no way to call that');
+  });
+
+  it('relays on one line, so a terminal is never left mid-command', async () => {
+    await workspace.crew.enlist({ agentId: 'aider', handle: 'oneline', role: 'builder', mission: 'x' });
+    runtime.live.add('oneline');
+
+    workspace.bus.send({
+      from: 'boss',
+      to: ['oneline'],
+      subject: 'three things',
+      body: ['first', 'second', 'third'].join(String.fromCharCode(10)),
+    });
+    nudger.tick();
+
+    const typed = runtime.typedAt('oneline');
+    const lines = typed.split(String.fromCharCode(10)).filter((line) => line.trim() !== '');
+    // One line per message, whatever shape the message was: a body that
+    // arrived as three paragraphs must not become three submitted lines.
+    for (const line of lines) {
+      assert.match(line, /^\[assemble\] /, `a continuation line leaked through: ${JSON.stringify(line)}`);
+    }
+    assert.match(typed, /three things first second third/);
   });
 
   it('wakes a member a task was put in the name of', () => {

@@ -316,3 +316,105 @@
     display: none;
   }
 }
+
+/* -- the crew brief ------------------------------------------------------
+   One idea, then who plays what. The seats are a table in all but name:
+   agent, role, and a line saying what that role will do, so the shape of
+   the crew is readable before it exists. */
+
+.hero-label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-bottom: 6px;
+}
+
+.hero-idea {
+  width: 100%;
+  resize: vertical;
+  min-height: 72px;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--ink-050);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+}
+
+.hero-idea:focus {
+  outline: none;
+  border-color: var(--phos-dim);
+  box-shadow: 0 0 0 3px var(--phos-glow);
+}
+
+.hero-crewhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 8px;
+}
+
+.hero-crewhead .hero-label {
+  margin: 0;
+}
+
+.hero-warn {
+  font-size: 12px;
+  color: var(--amber);
+}
+
+.seats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seat {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(104px, auto) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--ink-100);
+}
+
+.seat select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--ink-050);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  padding: 6px 8px;
+}
+
+.seat select:focus {
+  outline: none;
+  border-color: var(--phos-dim);
+}
+
+.seat-blurb {
+  font-size: 12px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .seat {
+    grid-template-columns: 1fr 1fr auto;
+  }
+
+  .seat-blurb {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}

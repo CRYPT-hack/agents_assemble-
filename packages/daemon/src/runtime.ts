@@ -93,6 +93,9 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     const briefing = briefingFor({ ...member, mission }, this.workspace.crew.list(), {
       workspaceName: this.workspace.config.name,
       speaksMcp: spec.speaksMcp,
+      // A member whose stdin is a command line is never typed at, and should
+      // not be told to expect messages that will not arrive.
+      relayed: spec.promptMode !== 'none',
       agentName: (agentId) => findAgent(agentId)?.name ?? agentId,
     });
 

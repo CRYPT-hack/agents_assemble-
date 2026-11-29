@@ -32,6 +32,12 @@ export interface BriefingInput {
   crew: CrewMate[];
   /** MCP members get tool names; the rest get plain instructions. */
   speaksMcp: boolean;
+  /**
+   * Whether the workspace will type messages into this member's terminal.
+   * False for a member whose stdin is a command line rather than a prompt,
+   * which must never be written to.
+   */
+  relayed?: boolean;
 }
 
 const ROLE_LINE: Record<MemberRole, string> = {
@@ -121,12 +127,19 @@ export function buildBriefing(input: BriefingInput): string {
       '',
       'Use whos_here if you want to see who is working and on what.',
     );
+  } else if (input.relayed === false) {
+    lines.push(
+      '',
+      'You have no line to the others: this program does not speak the workspace bus, and nothing ' +
+        'will be typed into this terminal on its behalf. The operator reads your output and ' +
+        'carries anything that matters in either direction.',
+    );
   } else {
     lines.push(
       '',
       'You cannot reach the others directly — this agent does not speak the workspace bus. ' +
-        'Messages for you are typed into this terminal as they arrive, and the operator relays ' +
-        'anything you need to say back.',
+        'Messages addressed to you are typed into this terminal as they arrive, and the operator ' +
+        'relays anything you need to say back.',
     );
   }
 
@@ -141,7 +154,12 @@ export function buildBriefing(input: BriefingInput): string {
 export function briefingFor(
   member: Member,
   others: Member[],
-  context: { workspaceName: string; speaksMcp: boolean; agentName: (agentId: string) => string },
+  context: {
+    workspaceName: string;
+    speaksMcp: boolean;
+    relayed?: boolean;
+    agentName: (agentId: string) => string;
+  },
 ): string {
   return buildBriefing({
     handle: member.handle,
@@ -150,6 +168,7 @@ export function briefingFor(
     branch: member.branch,
     workspaceName: context.workspaceName,
     speaksMcp: context.speaksMcp,
+    ...(context.relayed === undefined ? {} : { relayed: context.relayed }),
     crew: others
       .filter((other) => other.handle !== member.handle)
       .map((other) => ({
