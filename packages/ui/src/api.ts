@@ -1,4 +1,4 @@
-import type { Agent, Lease, Member, Message, Task } from './types';
+import type { Agent, Attachment, Lease, Member, Message, Task } from './types';
 
 /**
  * The workspace token, baked into this page when the daemon served it.
@@ -30,6 +30,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const token = (): string => TOKEN;
 
+/**
+ * Where to point an <img> at an uploaded file.
+ *
+ * The token rides in the query string because an image request carries no
+ * headers of ours; the daemon accepts it there for exactly this reason.
+ */
+export const rawUrl = (id: string): string =>
+  `/api/attachments/${encodeURIComponent(id)}/raw?token=${encodeURIComponent(TOKEN)}`;
+
+/** Base64 without blowing the call stack on a multi-megabyte screenshot. */
+function base64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(binary);
+}
+
 export const api = {
   members: () => request<{ members: Member[] }>('/api/members'),
   agents: () => request<{ agents: Agent[] }>('/api/agents'),
@@ -59,7 +78,33 @@ export const api = {
       `/api/members/${encodeURIComponent(handle)}/diff`,
     ),
 
-  send: (body: { from?: string; to?: string[]; subject: string; body: string }) =>
+  attachments: () =>
+    request<{ pending: Attachment[]; accepts: string[]; maxBytes: number }>('/api/attachments'),
+
+  /**
+   * Hand a file to the workspace.
+   *
+   * Read as base64 here rather than posted as a form, because the API speaks
+   * JSON everywhere else and one screenshot is small enough that it does not
+   * matter. The upload sits pending until a message carries it.
+   */
+  upload: async (file: File): Promise<Attachment> => {
+    const data = await file.arrayBuffer();
+    const result = await request<{ attachment: Attachment }>('/api/attachments', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: file.name,
+        mediaType: file.type || 'application/octet-stream',
+        data: base64(data),
+      }),
+    });
+    return result.attachment;
+  },
+
+  discardAttachment: (id: string) =>
+    request<{ ok: boolean }>(`/api/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  send: (body: { from?: string; to?: string[]; subject: string; body: string; attachments?: string[] }) =>
     request<{ message: Message }>('/api/messages', { method: 'POST', body: JSON.stringify(body) }),
 
   createTask: (body: { title: string; body?: string; assignee?: string }) =>

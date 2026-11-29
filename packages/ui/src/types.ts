@@ -14,6 +14,18 @@ export interface Member {
   createdAt: string;
 }
 
+export interface Attachment {
+  id: string;
+  name: string;
+  mediaType: string;
+  bytes: number;
+  /** Absolute path on disk. Shown so the operator can see what agents were told. */
+  path: string;
+  uploadedBy: string;
+  messageId?: string;
+  createdAt: string;
+}
+
 export interface Message {
   id: string;
   kind: 'direct' | 'broadcast' | 'channel' | 'system';
@@ -25,6 +37,7 @@ export interface Message {
   threadId: string;
   replyTo?: string;
   taskId?: string;
+  attachments?: Attachment[];
   createdAt: string;
 }
 

@@ -8,7 +8,7 @@ import { CommandBar } from './components/CommandBar';
 import { Drawer } from './components/Drawer';
 import { Hero } from './components/Hero';
 import { TopBar, type Panel } from './components/TopBar';
-import type { Agent, Lease, Member, Message, Task } from './types';
+import type { Agent, Attachment, Lease, Member, Message, Task } from './types';
 import { useLive } from './useLive';
 
 /**
@@ -29,6 +29,8 @@ export function App(): JSX.Element {
   const [messages, setMessages] = useState<Message[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [leases, setLeases] = useState<Lease[]>([]);
+  const [attached, setAttached] = useState<Attachment[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const [focused, setFocused] = useState<string>();
   const [panel, setPanel] = useState<Panel>();
@@ -55,6 +57,9 @@ export function App(): JSX.Element {
 
   useEffect(() => {
     void api.agents().then((result) => setAgents(result.agents));
+    // Uploads belong to the workspace rather than to this tab, so a reload
+    // finds the file that was dropped before it.
+    void api.attachments().then((result) => setAttached(result.pending));
     void refresh();
   }, [refresh]);
 
@@ -84,6 +89,26 @@ export function App(): JSX.Element {
     [refresh],
   );
 
+  const attach = useCallback(async (files: FileList | File[]): Promise<void> => {
+    setUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        const saved = await api.upload(file);
+        setAttached((current) => [...current, saved]);
+      }
+      setNotice(undefined);
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUploading(false);
+    }
+  }, []);
+
+  const discard = useCallback((id: string): void => {
+    setAttached((current) => current.filter((file) => file.id !== id));
+    void api.discardAttachment(id).catch(() => undefined);
+  }, []);
+
   const run = useCallback(
     (command: Command): void => {
       switch (command.kind) {
@@ -92,19 +117,40 @@ export function App(): JSX.Element {
           setNotice(undefined);
           return;
 
-        case 'message':
+        case 'message': {
+          const files = attached.map((file) => file.id);
+          setAttached([]);
           void act(
-            () => api.send({ from: 'workspace', to: command.to, subject: command.subject, body: command.body }),
-            `sent to ${command.to.join(', ')}`,
+            () =>
+              api.send({
+                from: 'workspace',
+                to: command.to,
+                subject: command.subject,
+                body: command.body,
+                ...(files.length > 0 ? { attachments: files } : {}),
+              }),
+            files.length > 0
+              ? `sent to ${command.to.join(', ')} with ${files.length === 1 ? 'a file' : `${files.length} files`}`
+              : `sent to ${command.to.join(', ')}`,
           );
           return;
+        }
 
-        case 'broadcast':
+        case 'broadcast': {
+          const files = attached.map((file) => file.id);
+          setAttached([]);
           void act(
-            () => api.send({ from: 'workspace', subject: command.subject, body: command.body }),
-            'broadcast to everyone working',
+            () =>
+              api.send({
+                from: 'workspace',
+                subject: command.subject,
+                body: command.body,
+                ...(files.length > 0 ? { attachments: files } : {}),
+              }),
+            files.length > 0 ? `broadcast with ${files.length === 1 ? 'a file' : `${files.length} files`}` : 'broadcast to everyone working',
           );
           return;
+        }
 
         case 'task':
           void act(() => api.createTask({ title: command.title }), 'filed on the board');
@@ -133,7 +179,7 @@ export function App(): JSX.Element {
           setNotice(command.message);
       }
     },
-    [act, live],
+    [act, attached, live],
   );
 
   const name = live.snapshot?.config.name ?? 'workspace';
@@ -217,6 +263,10 @@ export function App(): JSX.Element {
         handles={members.map((member) => member.handle)}
         onRun={run}
         {...(notice ? { notice } : {})}
+        attached={attached}
+        onAttach={(files) => void attach(files)}
+        onDiscard={discard}
+        uploading={uploading}
       />
     </div>
   );

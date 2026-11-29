@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 
 import type { Message } from '../types';
+import { Gallery } from './Attach';
 
 interface Props {
   messages: Message[];
@@ -46,6 +47,7 @@ export function Feed({ messages, onPickHandle }: Props): JSX.Element {
 
           <h4>{message.subject}</h4>
           {message.body ? <pre>{message.body}</pre> : null}
+          <Gallery files={message.attachments ?? []} />
         </article>
       ))}
     </div>

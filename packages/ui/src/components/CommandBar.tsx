@@ -3,11 +3,19 @@ import type { JSX, KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { COMMAND_HELP, parseCommand, type Command } from '@assemble/core/command';
 
+import type { Attachment } from '../types';
+import { Tray } from './Attach';
+
 interface Props {
   focused?: string;
   handles: string[];
   onRun(command: Command): void;
   notice?: string;
+  /** Uploaded and waiting to go out with the next message. */
+  attached: Attachment[];
+  onAttach(files: FileList | File[]): void;
+  onDiscard(id: string): void;
+  uploading?: boolean;
 }
 
 /**
@@ -17,8 +25,18 @@ interface Props {
  * shows the grammar until you know it. `/` and `@` both open the completion
  * list, so the operator never has to remember which agents are called what.
  */
-export function CommandBar({ focused, handles, onRun, notice }: Props): JSX.Element {
+export function CommandBar({
+  focused,
+  handles,
+  onRun,
+  notice,
+  attached,
+  onAttach,
+  onDiscard,
+  uploading,
+}: Props): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [cursor, setCursor] = useState(-1);
@@ -46,16 +64,72 @@ export function CommandBar({ focused, handles, onRun, notice }: Props): JSX.Elem
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // A screenshot pasted anywhere on the page is meant for the crew. Dropping a
+  // file is the same intent with a mouse.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent): void => {
+      const files = Array.from(event.clipboardData?.files ?? []);
+      if (files.length > 0) {
+        event.preventDefault();
+        onAttach(files);
+      }
+    };
+
+    const onDrop = (event: DragEvent): void => {
+      const files = Array.from(event.dataTransfer?.files ?? []);
+      if (files.length === 0) return;
+      event.preventDefault();
+      onAttach(files);
+    };
+
+    const swallow = (event: DragEvent): void => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    };
+
+    window.addEventListener('paste', onPaste);
+    window.addEventListener('drop', onDrop);
+    window.addEventListener('dragover', swallow);
+
+    return () => {
+      window.removeEventListener('paste', onPaste);
+      window.removeEventListener('drop', onDrop);
+      window.removeEventListener('dragover', swallow);
+    };
+  }, [onAttach]);
+
   const suggestions =
     value.startsWith('@') && !value.includes(' ')
       ? handles.filter((handle) => handle.startsWith(value.slice(1)))
       : [];
 
+  /** Where the attached files land if enter is pressed now. */
+  const destination = value.startsWith('@')
+    ? value.slice(1).split(' ')[0] || 'nobody yet'
+    : value.startsWith('/all') || value.startsWith('/say')
+      ? 'everyone'
+      : (focused ?? 'everyone');
+
   const submit = (): void => {
     const text = value.trim();
-    if (!text) return;
+    const carrying = attached.length > 0;
 
-    const command = parseCommand(text, focused);
+    if (!text) {
+      // Files and nothing said still have to be addressed, and a subject on
+      // its own is a perfectly good message.
+      if (carrying) onRun(parseCommand(focused ? `@${focused} have a look` : '/all have a look', focused));
+      return;
+    }
+
+    // Nobody can type a picture into a terminal. With files waiting, plain
+    // text becomes a message to the focused agent rather than keystrokes.
+    const addressed =
+      carrying && !text.startsWith('@') && !text.startsWith('/')
+        ? focused
+          ? `@${focused} ${text}`
+          : `/all ${text}`
+        : text;
+
+    const command = parseCommand(addressed, focused);
     onRun(command);
 
     if (command.kind === 'help') setShowHelp(true);
@@ -112,6 +186,8 @@ export function CommandBar({ focused, handles, onRun, notice }: Props): JSX.Elem
 
   return (
     <div className="commandbar">
+      <Tray files={attached} destination={destination} onDiscard={onDiscard} />
+
       {showHelp ? (
         <div className="cmd-help">
           {COMMAND_HELP.map(([syntax, meaning]) => (
@@ -143,13 +219,34 @@ export function CommandBar({ focused, handles, onRun, notice }: Props): JSX.Elem
           spellCheck={false}
           autoComplete="off"
           placeholder={
-            focused
-              ? `type into ${focused}, or @handle to message, / for commands`
-              : 'click a terminal to type into it, or @handle to message, / for commands'
+            attached.length > 0
+              ? `say something about the ${attached.length === 1 ? 'file' : 'files'}, then enter`
+              : focused
+                ? `type into ${focused}, or @handle to message, / for commands`
+                : 'click a terminal to type into it, or @handle to message, / for commands'
           }
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
         />
+
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          hidden
+          onChange={(event) => {
+            if (event.target.files) onAttach(event.target.files);
+            event.target.value = '';
+          }}
+        />
+        <button
+          className="ghost"
+          onClick={() => picker.current?.click()}
+          title="Attach a picture or a file. Pasting or dropping one anywhere does the same."
+          type="button"
+        >
+          {uploading ? 'uploading' : '+ file'}
+        </button>
 
         <button className="ghost" onClick={() => setShowHelp((current) => !current)} title="Grammar">
           ?
