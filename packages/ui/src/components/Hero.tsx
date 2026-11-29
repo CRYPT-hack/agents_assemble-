@@ -59,6 +59,11 @@ export function Hero({ agents, busy, repoRoot, baseBranch, onEnlist }: Props): J
                 key={agent.id}
                 className={`chip${agent.id === agentId ? ' on' : ''}`}
                 onClick={() => setAgentId(agent.id)}
+                // The title would otherwise become this button's whole
+                // accessible name, leaving a dozen of them all called
+                // "Speaks the bus".
+                aria-label={`${agent.name} — ${agent.speaksMcp ? 'speaks the bus' : 'runs, but cannot talk to the others'}`}
+                aria-pressed={agent.id === agentId}
                 title={agent.speaksMcp ? 'Speaks the bus' : 'Runs, but cannot talk to the others'}
               >
                 {agent.name}
