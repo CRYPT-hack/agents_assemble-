@@ -1,5 +1,5 @@
 import { notFound } from '../errors.js';
-import type { Member, MemberStatus } from '../types.js';
+import type { Member, MemberRole, MemberStatus } from '../types.js';
 import type { Db } from './db.js';
 
 interface MemberRow {
@@ -7,6 +7,7 @@ interface MemberRow {
   handle: string;
   agent_id: string;
   mission: string;
+  role: string;
   status: string;
   worktree: string;
   branch: string;
@@ -23,6 +24,7 @@ function hydrate(row: MemberRow): Member {
     handle: row.handle,
     agentId: row.agent_id,
     mission: row.mission,
+    role: (row.role as MemberRole) ?? 'free',
     status: row.status as MemberStatus,
     worktree: row.worktree,
     branch: row.branch,
@@ -36,7 +38,7 @@ function hydrate(row: MemberRow): Member {
 }
 
 const SELECT = `
-  SELECT id, handle, agent_id, mission, status, worktree, branch, pid, note,
+  SELECT id, handle, agent_id, mission, role, status, worktree, branch, pid, note,
          created_at, started_at, ended_at
   FROM members
 `;
@@ -47,15 +49,16 @@ export class MemberStore {
   insert(member: Member): Member {
     this.db
       .prepare(
-        `INSERT INTO members (id, handle, agent_id, mission, status, worktree, branch, pid, note,
+        `INSERT INTO members (id, handle, agent_id, mission, role, status, worktree, branch, pid, note,
                               created_at, started_at, ended_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         member.id,
         member.handle,
         member.agentId,
         member.mission,
+        member.role,
         member.status,
         member.worktree,
         member.branch,
@@ -109,6 +112,7 @@ export class MemberStore {
       handle: 'handle',
       agentId: 'agent_id',
       mission: 'mission',
+      role: 'role',
       status: 'status',
       worktree: 'worktree',
       branch: 'branch',

@@ -117,4 +117,11 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX attachments_message ON attachments (message_id);
     `,
   },
+  {
+    version: 3,
+    name: 'roles',
+    sql: `
+      ALTER TABLE members ADD COLUMN role TEXT NOT NULL DEFAULT 'free';
+    `,
+  },
 ];

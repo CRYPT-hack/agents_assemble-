@@ -7,6 +7,7 @@ import { Workspace, dbPath, tokenPath } from '@assemble/core';
 import { authorize, loadOrCreateToken, type Guard } from './auth.js';
 
 import { sendJson } from './http.js';
+import { Nudger } from './nudge.js';
 import { buildRouter } from './routes.js';
 import { Runtime } from './runtime.js';
 import { SocketHub } from './sockets.js';
@@ -29,6 +30,8 @@ export interface Daemon {
   workspace: Workspace;
   runtime: Runtime;
   hub: SocketHub;
+  /** Wakes a member when it is spoken to by name, or given a task. */
+  nudger: Nudger;
   server: Server;
   /** Every API call and socket must present this. */
   token: string;
@@ -111,6 +114,11 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<Daemon> 
   const hub = new SocketHub(server, workspace, runtime, guard);
   hub.start();
 
+  // Runs whether or not a console is connected: the crew has to keep talking
+  // when nobody is watching, which is most of the time.
+  const nudger = new Nudger(workspace, runtime);
+  nudger.start();
+
   const host = options.host ?? '127.0.0.1';
   const port = options.port ?? 4319;
 
@@ -130,11 +138,13 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<Daemon> 
     workspace,
     runtime,
     hub,
+    nudger,
     server,
     token: guard.token,
     url: `http://${host}:${actualPort}`,
     close: async () => {
       runtime.stopAll();
+      nudger.stop();
       hub.stop();
       await new Promise<void>((done) => server.close(() => done()));
       workspace.close();

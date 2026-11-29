@@ -2,6 +2,8 @@ import { EventEmitter } from 'node:events';
 
 import {
   AssembleError,
+  briefingFor,
+  findAgent,
   renderPrompt,
   resolveAgent,
   type Member,
@@ -85,8 +87,17 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     const spec = resolveAgent(member.agentId, this.workspace.config.agents?.[member.agentId] ?? {});
     const mission = options.mission ?? member.mission;
 
+    // What the agent actually wakes up to. The mission alone would leave it
+    // ignorant of the rest of the crew, and an agent that does not know the
+    // others exist never speaks to them.
+    const briefing = briefingFor({ ...member, mission }, this.workspace.crew.list(), {
+      workspaceName: this.workspace.config.name,
+      speaksMcp: spec.speaksMcp,
+      agentName: (agentId) => findAgent(agentId)?.name ?? agentId,
+    });
+
     const args = [...spec.args, ...(options.args ?? [])];
-    if (spec.promptMode === 'argv' && mission) args.push(renderPrompt(spec, mission));
+    if (spec.promptMode === 'argv' && mission) args.push(renderPrompt(spec, briefing));
 
     const terminal = await openTerminal({
       command: spec.command,
@@ -126,7 +137,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
     if (spec.promptMode === 'stdin' && mission) {
       // Give the agent a moment to draw its prompt before typing at it.
-      setTimeout(() => terminal.write(`${renderPrompt(spec, mission)}\n`), 750);
+      setTimeout(() => terminal.write(`${renderPrompt(spec, briefing)}\n`), 750);
     }
 
     return this.workspace.crew.require(handle);

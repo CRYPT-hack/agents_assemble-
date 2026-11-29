@@ -54,6 +54,16 @@ export interface McpConfigTarget {
 // Members: a running agent instance
 // ---------------------------------------------------------------------------
 
+/**
+ * What a member is here to be, as distinct from what it is here to do.
+ *
+ * A mission is this job; a role is standing. The manager decomposes the work
+ * and hands it out, the builders take it, the reviewers read it back. Roles
+ * are what turn a set of agents that happen to share a repository into a crew
+ * that can be given one idea and left to it.
+ */
+export type MemberRole = 'manager' | 'builder' | 'reviewer' | 'free';
+
 export type MemberStatus =
   | 'created'
   | 'starting'
@@ -74,6 +84,8 @@ export interface Member {
   agentId: string;
   /** One-line description of what this member is meant to do. */
   mission: string;
+  /** Standing in the crew. Defaults to `free`: no obligations either way. */
+  role: MemberRole;
   status: MemberStatus;
   /** Absolute path of the member worktree. */
   worktree: string;
@@ -204,7 +216,8 @@ export type EventType =
   | 'lease.conflict'
   | 'task.created'
   | 'task.updated'
-  | 'attachment.added';
+  | 'attachment.added'
+  | 'member.nudged';
 
 export interface WorkspaceEvent<T = unknown> {
   id: Id;

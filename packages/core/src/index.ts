@@ -6,6 +6,7 @@ export { assertHandle, assertRef, isHandle, toHandle } from './names.js';
 export { newId, nowIso, hasPrefix, type IdPrefix } from './ids.js';
 
 export { AGENT_CATALOG, agentIds, findAgent, requireAgent, resolveAgent, renderPrompt } from './agents/catalog.js';
+export { briefingFor, buildBriefing, type BriefingInput, type CrewMate } from './agents/briefing.js';
 export { writeBusConfig, type BusEndpoint } from './agents/mcpConfig.js';
 
 export { git, gitLine, gitOk, type GitResult } from './git/run.js';

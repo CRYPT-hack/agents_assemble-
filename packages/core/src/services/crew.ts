@@ -9,7 +9,7 @@ import { assertHandle, assertRef, toHandle } from '../names.js';
 import { invalid } from '../errors.js';
 import type { EventStore } from '../store/events.js';
 import type { MemberStore } from '../store/members.js';
-import type { AgentSpec, Member, MemberStatus, WorkspaceConfig } from '../types.js';
+import type { AgentSpec, Member, MemberRole, MemberStatus, WorkspaceConfig } from '../types.js';
 import type { Board } from './board.js';
 import type { Bus } from './bus.js';
 import type { Leases } from './leases.js';
@@ -19,6 +19,8 @@ export interface EnlistOptions {
   agentId: string;
   /** What this member is here to do. */
   mission?: string;
+  /** Standing in the crew: who delegates, who builds, who reads it back. */
+  role?: MemberRole;
   /** Override the generated handle. */
   handle?: string;
   /** Per-member overrides of the catalog entry. */
@@ -119,6 +121,7 @@ export class Crew {
       handle,
       agentId: spec.id,
       mission: options.mission ?? '',
+      role: options.role ?? 'free',
       status: 'created',
       worktree,
       branch,
@@ -157,6 +160,7 @@ export class Crew {
       branch,
       worktree,
       mission: member.mission,
+      role: member.role,
       speaksMcp: spec.speaksMcp,
     });
 
