@@ -156,6 +156,11 @@ export function TerminalWindow(props: Props): JSX.Element {
 
         <span className="title">
           <b>{member.handle}</b>
+          {member.role && member.role !== 'free' ? (
+            <span className={`role ${member.role}`} title={`${member.handle} is the ${member.role}`}>
+              {member.role}
+            </span>
+          ) : null}
           <span className="sep">—</span>
           {member.agentId}
           <span className="sep">—</span>

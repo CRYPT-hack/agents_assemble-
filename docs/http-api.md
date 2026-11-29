@@ -17,7 +17,8 @@ Agents do not use this API — they use the [coordination tools](tools.md). This
 | Method | Path | Body / query | Returns |
 | --- | --- | --- | --- |
 | `GET` | `/api/members` | | Every member, with `running` and `unread` |
-| `POST` | `/api/members` | `{ agentId, mission?, handle?, base?, start? }` | The enlisted member, the config file written, whether it started |
+| `POST` | `/api/kickoff` | `{ idea, crew: [{ agentId, role?, handle? }], start? }` | The whole crew, the manager, and the goal task |
+| `POST` | `/api/members` | `{ agentId, mission?, role?, handle?, base?, start? }` | The enlisted member, the config file written, whether it started |
 | `POST` | `/api/members/:handle/start` | `{ mission?, args? }` | The member, now running |
 | `POST` | `/api/members/:handle/stop` | | The member, stood down; its branch is untouched |
 | `POST` | `/api/members/:handle/input` | `{ data }` | Types into that member's terminal |
@@ -26,6 +27,8 @@ Agents do not use this API — they use the [coordination tools](tools.md). This
 | `DELETE` | `/api/members/:handle` | `?deleteBranch=true&force=true` | Removes the worktree |
 
 `start` defaults to `true` on `POST /api/members`. Pass `false` to prepare a branch and worktree without launching anything.
+
+`role` is one of `manager`, `builder`, `reviewer` or `free`, and shapes what the member is told to do when it launches. `POST /api/kickoff` takes a whole crew at once: it enlists everyone before starting anyone, puts the idea on the board in the manager's name, hands it to the manager as a high-priority message, and starts the manager last. A crew with two managers is a `400`.
 
 ## Messages
 

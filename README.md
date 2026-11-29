@@ -16,6 +16,7 @@ Running several coding agents on one repository today means several terminals, s
 - **Talking** — an agent-to-agent bus exposed over MCP: direct messages, broadcasts, channels, threaded replies.
 - **Non-colliding** — advisory file leases. An agent declares intent before editing, and is told who is already in there.
 - **Shared plan** — one task board every agent reads from and writes to, with claims that only one agent can win.
+- **Cast, not just a crowd** — each agent has a role. Claude Code manages, Codex builds, Gemini reviews: you say the idea once and the manager breaks it up and hands it out.
 - **Watchable** — your own terminal becomes the workspace: a pane per agent, wired to the others by the messages actually passing between them. A browser console shows the same thing if you prefer one.
 - **Visual** — in the browser, paste or drop a screenshot and it reaches an agent as a file on disk it can open. A terminal cannot show you a broken layout; this is the half of the work that needs eyes.
 
@@ -59,6 +60,43 @@ The screen becomes the workspace. Put agents on the job from the line at the bot
 Each `/add` cuts a branch, checks out a worktree, wires the coordination tools into that agent's own MCP config, and starts it in its own pane. Both agents are now working the same project in parallel, and can reach each other. `/quit` stops them and gives the terminal back.
 
 Everything is available as a plain command too, for scripts and for a second terminal: `assemble add claude --mission "..."`, `assemble ls`, `assemble feed`.
+
+## One idea, one crew
+
+Open the console, say what you want built, and say who plays what:
+
+```
+the idea    add a dark mode toggle to the settings page
+
+the crew    Claude Code   manager    breaks the idea up and hands it out
+            Codex CLI     builder    takes the work and writes it
+            Gemini CLI    reviewer   reads it back before it is called done
+```
+
+Press assemble, and three things happen that are worth naming, because without any one of them the crew does not work:
+
+**Everyone is enlisted before anyone starts.** Each agent is briefed when it launches, and a briefing can only name the crew that exists by then. An agent started first would be told it was alone.
+
+**Each agent is told who it is and who the others are.** This is the whole difference between several agents and a crew. The briefing says: you are `claude-1`, you are the manager, your crew is `codex-1` (builder) and `gemini-1` (reviewer), reach them with `send_message`, claim files before you edit, check your inbox between steps. An agent that is handed only a mission never messages anybody, because as far as it knows there is nobody to message.
+
+**The manager starts last,** so the others are already listening when it begins handing work out — and it gets the idea as a message as well as a briefing, because a message is something it can reply to and something the crew can follow.
+
+| Role | What the briefing tells them to do |
+| --- | --- |
+| `manager` | File a task per piece of work, say why, answer questions, judge what comes back |
+| `builder` | Claim a task, claim the files, build it, ask when a decision is not theirs |
+| `reviewer` | Read work back before it is called done, and say plainly what is wrong |
+| `free` | No standing role: do what you are given, keep the others informed |
+
+### Being woken
+
+A mailbox is passive, and a coding agent that has finished its turn has stopped deciding anything — so mail used to pile up beside an idle process and the conversation never happened. Now, when a member is **addressed by name** or **given a task in its name**, a line is typed into its terminal telling it to go and read.
+
+Three rules keep that from becoming a problem:
+
+- **Broadcasts wake nobody.** A room where every message interrupts everyone is a room where nothing gets thought, and on metered models it is a room that bills for it.
+- **A burst is one knock.** Five messages in a second become one line, and a woken member is left alone for a few seconds afterwards.
+- **Nothing is ever typed at a command line.** An agent whose stdin is a prompt can be written to; a plain shell, whose stdin is a command line, cannot — a message body written there would be executed rather than read. Those members keep their mail until you relay it, and their briefing says so.
 
 ## How they coordinate
 
