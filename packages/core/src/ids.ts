@@ -24,7 +24,7 @@ function ulidish(now: number): string {
   return time + random;
 }
 
-export type IdPrefix = 'mbr' | 'msg' | 'tsk' | 'lse' | 'evt' | 'chn';
+export type IdPrefix = 'mbr' | 'msg' | 'tsk' | 'lse' | 'evt' | 'chn' | 'att';
 
 /** Mint a new prefixed id, e.g. `newId('msg')`. */
 export function newId(prefix: IdPrefix, now = Date.now()): Id {

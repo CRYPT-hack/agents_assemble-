@@ -4,6 +4,10 @@ import type { EventStore } from '../store/events.js';
 import type { MemberStore } from '../store/members.js';
 import type { InboxItem, MessageStore } from '../store/messages.js';
 import type { Message, MessagePriority } from '../types.js';
+import { Attachments as AttachmentsClass } from './attachments.js';
+
+/** The slice of the attachment service the bus uses. */
+type AttachmentsService = Pick<AttachmentsClass, 'peek' | 'bind' | 'decorate'>;
 
 export const WORKSPACE_SENDER = 'workspace';
 
@@ -17,6 +21,11 @@ export interface SendOptions {
   /** Optional: a subject alone is a perfectly good message. */
   body?: string;
   priority?: MessagePriority;
+  /**
+   * Attachment ids to send along. Their paths are appended to the body, which
+   * is how a picture reaches an agent that only knows how to read files.
+   */
+  attachments?: string[];
   /** Message being answered. Its thread is inherited. */
   replyTo?: string;
   taskId?: string;
@@ -32,11 +41,19 @@ export interface SendOptions {
  * the mail waits in the database until it asks.
  */
 export class Bus {
+  /** Set by the workspace once both exist; the bus works without it. */
+  private files?: AttachmentsService;
+
   constructor(
     private readonly messages: MessageStore,
     private readonly members: MemberStore,
     private readonly events: EventStore,
   ) {}
+
+  /** Late-bound so a plain Bus stays constructible without an attachment store. */
+  useAttachments(files: AttachmentsService): void {
+    this.files = files;
+  }
 
   send(options: SendOptions): Message {
     const subject = options.subject.trim();
@@ -77,7 +94,22 @@ export class Bus {
       ...(options.taskId ? { taskId: options.taskId } : {}),
     };
 
+    // The body has to name the files before it is stored, and the files cannot
+    // point at a message that does not exist yet, so the order is: look them
+    // up, write the message, then bind them to it. An id that is unknown, or
+    // already sent with something else, simply drops out.
+    const files = this.files && options.attachments?.length ? this.files.peek(options.attachments) : [];
+
+    if (files.length > 0) {
+      const note = AttachmentsClass.note(files);
+      message.body = message.body === '' ? note : `${message.body}
+
+${note}`;
+      message.attachments = files;
+    }
+
     this.messages.insert(message, recipients);
+    if (files.length > 0 && this.files) this.files.bind(files.map((file) => file.id), id);
     this.events.append('message.sent', options.from, {
       messageId: message.id,
       kind: message.kind,
@@ -122,7 +154,7 @@ export class Bus {
   }
 
   inbox(handle: string, options: { unreadOnly?: boolean; limit?: number } = {}): InboxItem[] {
-    return this.messages.inbox(handle, options);
+    return this.withFiles(this.messages.inbox(handle, options));
   }
 
   unreadCount(handle: string): number {
@@ -140,7 +172,7 @@ export class Bus {
       this.messages.markRead(handle, items.map((item) => item.id));
       this.events.append('message.read', handle, { count: items.length });
     }
-    return items;
+    return this.withFiles(items);
   }
 
   acknowledge(handle: string, messageIds: string[]): number {
@@ -148,11 +180,16 @@ export class Bus {
   }
 
   thread(threadId: string): Message[] {
-    return this.messages.thread(threadId);
+    return this.withFiles(this.messages.thread(threadId));
   }
 
   recent(limit = 100): Message[] {
-    return this.messages.recent(limit);
+    return this.withFiles(this.messages.recent(limit));
+  }
+
+  /** Fill in attachment rows, when this bus has somewhere to look them up. */
+  private withFiles<T extends Message>(messages: T[]): T[] {
+    return this.files ? this.files.decorate(messages) : messages;
   }
 
   join(channel: string, handle: string): void {

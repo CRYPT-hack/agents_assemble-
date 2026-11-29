@@ -120,6 +120,8 @@ export interface Message {
   replyTo?: Id;
   /** Task this message concerns, when it concerns one. */
   taskId?: Id;
+  /** Files the operator sent along with it. */
+  attachments?: Attachment[];
   createdAt: Iso8601;
 }
 
@@ -201,7 +203,8 @@ export type EventType =
   | 'lease.released'
   | 'lease.conflict'
   | 'task.created'
-  | 'task.updated';
+  | 'task.updated'
+  | 'attachment.added';
 
 export interface WorkspaceEvent<T = unknown> {
   id: Id;
@@ -237,4 +240,33 @@ export interface WorkspaceConfig {
    * so long as it names a `command`.
    */
   agents?: Record<string, Partial<AgentSpec>>;
+}
+
+// ---------------------------------------------------------------------------
+// Attachments: pictures and files the operator hands to the crew
+// ---------------------------------------------------------------------------
+
+/**
+ * One file the operator uploaded through the console.
+ *
+ * A terminal cannot show a screenshot, so this is the one thing the browser
+ * does that the TUI cannot. The bytes land in a file inside the workspace and
+ * the row below is the record of it; agents are handed the absolute `path` and
+ * open it with the file tools they already have, so nothing new has to be
+ * taught to an agent for a picture to reach it.
+ */
+export interface Attachment {
+  id: Id;
+  /** Original filename, stripped of any directory part. */
+  name: string;
+  /** Media type as uploaded, after the allow-list has had its say. */
+  mediaType: string;
+  bytes: number;
+  /** Absolute path of the stored file. */
+  path: string;
+  /** Handle that uploaded it, or `workspace`. */
+  uploadedBy: string;
+  /** Message it was sent with, once it has been sent with one. */
+  messageId?: Id;
+  createdAt: Iso8601;
 }

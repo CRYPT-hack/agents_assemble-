@@ -100,4 +100,21 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: 'attachments',
+    sql: `
+      CREATE TABLE attachments (
+        id           TEXT PRIMARY KEY,
+        name         TEXT NOT NULL,
+        media_type   TEXT NOT NULL,
+        bytes        INTEGER NOT NULL DEFAULT 0,
+        path         TEXT NOT NULL,
+        uploaded_by  TEXT NOT NULL,
+        message_id   TEXT REFERENCES messages (id) ON DELETE SET NULL,
+        created_at   TEXT NOT NULL
+      );
+      CREATE INDEX attachments_message ON attachments (message_id);
+    `,
+  },
 ];

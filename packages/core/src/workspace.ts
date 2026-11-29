@@ -7,8 +7,10 @@ import { openDatabase, type Db } from './store/db.js';
 import { EventStore } from './store/events.js';
 import { LeaseStore } from './store/leases.js';
 import { MemberStore } from './store/members.js';
+import { AttachmentStore } from './store/attachments.js';
 import { MessageStore } from './store/messages.js';
 import { TaskStore } from './store/tasks.js';
+import { Attachments } from './services/attachments.js';
 import { Board } from './services/board.js';
 import { Bus } from './services/bus.js';
 import { Crew, type BusLauncher } from './services/crew.js';
@@ -102,6 +104,7 @@ export class Workspace {
   readonly leases: Leases;
   readonly board: Board;
   readonly crew: Crew;
+  readonly attachments: Attachments;
 
   private constructor(config: WorkspaceConfig, db: Db, launcher: BusLauncher) {
     this.config = config;
@@ -111,12 +114,15 @@ export class Workspace {
     const messages = new MessageStore(db);
     const tasks = new TaskStore(db);
     const leaseStore = new LeaseStore(db);
+    const attachmentStore = new AttachmentStore(db);
 
     this.events = new EventStore(db);
     this.bus = new Bus(messages, members, this.events);
     this.leases = new Leases(leaseStore, this.events, config.leaseTtlSeconds);
     this.board = new Board(tasks, this.events);
     this.crew = new Crew(config, members, this.events, this.bus, this.leases, this.board, launcher);
+    this.attachments = new Attachments(config.repoRoot, STATE_DIR, attachmentStore, this.events);
+    this.bus.useAttachments(this.attachments);
   }
 
   static async open(options: OpenOptions = {}): Promise<Workspace> {

@@ -41,6 +41,7 @@ export {
 } from './leases/overlap.js';
 
 export { openDatabase, migrate, transact, type Db } from './store/db.js';
+export { AttachmentStore } from './store/attachments.js';
 export { EventStore } from './store/events.js';
 export { LeaseStore } from './store/leases.js';
 export { MemberStore } from './store/members.js';
@@ -52,6 +53,13 @@ export {
   type AttachOptions,
   type AttachedWorkspace,
 } from './services/attach.js';
+export {
+  Attachments,
+  MAX_ATTACHMENT_BYTES,
+  attachmentTypes,
+  isInlineType,
+  type SaveOptions,
+} from './services/attachments.js';
 export { Board, type CreateTaskOptions } from './services/board.js';
 export { Bus, WORKSPACE_SENDER, type SendOptions } from './services/bus.js';
 export { Crew, type BusLauncher, type EnlistOptions, type EnlistResult } from './services/crew.js';
