@@ -1,7 +1,12 @@
+import { createReadStream } from 'node:fs';
+
 import {
   AGENT_CATALOG,
   AssembleError,
+  MAX_ATTACHMENT_BYTES,
+  attachmentTypes,
   changedFiles,
+  isInlineType,
   status as gitStatus,
   type MessagePriority,
   type TaskStatus,
@@ -147,6 +152,9 @@ export function buildRouter(workspace: Workspace, runtime: Runtime): Router {
       ...(typeof body['priority'] === 'string'
         ? { priority: body['priority'] as MessagePriority }
         : {}),
+      ...(strArray(body['attachments'])
+        ? { attachments: strArray(body['attachments']) as string[] }
+        : {}),
     });
     sendJson(response, 201, { message });
   });
@@ -200,6 +208,71 @@ export function buildRouter(workspace: Workspace, runtime: Runtime): Router {
 
   router.get('/api/leases', (_request, response) => {
     sendJson(response, 200, { leases: workspace.leases.active() });
+  });
+
+  // -- attachments ---------------------------------------------------------
+
+  router.get('/api/attachments', (_request, response) => {
+    sendJson(response, 200, {
+      pending: workspace.attachments.pending(),
+      accepts: attachmentTypes(),
+      maxBytes: MAX_ATTACHMENT_BYTES,
+    });
+  });
+
+  /**
+   * Take an upload.
+   *
+   * The body is JSON with base64 bytes rather than a multipart form: the whole
+   * HTTP surface is JSON, one screenshot is a few hundred kilobytes, and a
+   * multipart parser is more code than this endpoint deserves.
+   */
+  router.post('/api/attachments', (_request, response, { body }) => {
+    const encoded = required(body, 'data');
+    const data = Buffer.from(encoded, 'base64');
+
+    // Buffer.from ignores anything that is not base64, so an input that
+    // decodes to nothing was never base64 in the first place.
+    if (data.length === 0 && encoded.trim() !== '') {
+      throw new AssembleError('invalid', 'data must be base64-encoded bytes');
+    }
+
+    const attachment = workspace.attachments.save({
+      name: str(body['name'], 'upload'),
+      mediaType: required(body, 'mediaType'),
+      data,
+      uploadedBy: str(body['uploadedBy'], 'workspace'),
+    });
+
+    sendJson(response, 201, { attachment });
+  });
+
+  /**
+   * Serve an uploaded file back, for the thumbnails in the console.
+   *
+   * These bytes arrived from outside and are served from the same origin as the
+   * console, so: no sniffing, no inline rendering of anything but the image
+   * types that cannot carry script, and a policy that stops the page doing
+   * anything at all if one is opened directly.
+   */
+  router.get('/api/attachments/:id/raw', (_request, response, { params }) => {
+    const attachment = workspace.attachments.require(params['id'] as string);
+    const inline = isInlineType(attachment.mediaType);
+
+    response.writeHead(200, {
+      'content-type': attachment.mediaType,
+      'content-length': attachment.bytes,
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'content-disposition': `${inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(attachment.name)}"`,
+      'cache-control': 'private, max-age=600',
+    });
+    createReadStream(attachment.path).pipe(response);
+  });
+
+  router.delete('/api/attachments/:id', (_request, response, { params }) => {
+    workspace.attachments.discard(params['id'] as string);
+    sendJson(response, 200, { ok: true });
   });
 
   router.get('/api/events', (_request, response, { query }) => {

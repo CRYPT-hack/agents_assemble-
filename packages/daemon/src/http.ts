@@ -22,7 +22,9 @@ interface Route {
   handler: Handler;
 }
 
-const MAX_BODY = 4 * 1024 * 1024;
+// Big enough for a base64 attachment at the core's size limit, which is the
+// only thing that sends a large body. Everything else here is a small object.
+const MAX_BODY = 24 * 1024 * 1024;
 
 /**
  * A router small enough to read in one sitting.
