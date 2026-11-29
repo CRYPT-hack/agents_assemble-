@@ -45,7 +45,8 @@ export function Hero({ agents, busy, repoRoot, baseBranch, onEnlist }: Props): J
         <p className="hero-sub">
           Each one gets its own worktree, its own branch and its own terminal. The lines between them
           are the messages they send each other while they work — you watch the whole conversation
-          from here.
+          from here. Paste or drop a screenshot anywhere on the page and it goes to an agent as a
+          file it can open.
         </p>
 
         <HeroDiagram />

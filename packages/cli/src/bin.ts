@@ -10,6 +10,7 @@ import { feedCommand, inboxCommand, leasesCommand, sendCommand } from './command
 import { initCommand } from './commands/init.js';
 import { taskCommand, tasksCommand } from './commands/board.js';
 import { upCommand } from './commands/up.js';
+import { webCommand } from './commands/web.js';
 import { printHelp } from './help.js';
 import { dim, fail, print } from './output.js';
 
@@ -20,6 +21,7 @@ type Command = (parsed: Parsed) => Promise<number> | number;
 const COMMANDS: Record<string, Command> = {
   init: initCommand,
   up: upCommand,
+  web: webCommand,
   add: addCommand,
   ls: listCommand,
   list: listCommand,

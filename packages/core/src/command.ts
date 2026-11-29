@@ -83,6 +83,7 @@ export function parseCommand(input: string, focused: string | undefined): Comman
 
 export const COMMAND_HELP: Array<[string, string]> = [
   ['<text>', 'type it into the focused terminal'],
+  ['paste / drop a file', 'attaches it; what you then type becomes a message carrying it'],
   ['@handle <text>', 'message that agent'],
   ['/all <text>', 'message everyone working'],
   ['/task <title>', 'put work on the shared board'],

@@ -15,7 +15,7 @@ import { bold, dim, exitNow, green, print, warn } from '../output.js';
  * whether Assemble was installed globally, locally, or run straight from a
  * checkout — none of which guarantee anything useful about their PATH.
  */
-function resolveMcpLauncher(): { command: string; args: string[] } {
+export function resolveMcpLauncher(): { command: string; args: string[] } {
   try {
     const require = createRequire(import.meta.url);
     const packageJson = require.resolve('@assemble/mcp/package.json');

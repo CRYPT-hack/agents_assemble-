@@ -3,6 +3,7 @@ import { bold, dim, print } from './output.js';
 const COMMANDS: Array<[string, string]> = [
   ['init', 'Prepare this repository for a crew'],
   ['up', 'Take over this terminal and run the workspace'],
+  ['web', 'Open the workspace in a browser, where pictures work'],
   ['add <agent>', 'Enlist an agent and start it'],
   ['ls', 'Who is in the crew and what they are doing'],
   ['agents', 'Which agents this build knows how to run'],
@@ -31,7 +32,8 @@ const INSIDE: Array<[string, string]> = [
 
 const EXAMPLES: Array<[string, string]> = [
   ['assemble init', 'set the repository up'],
-  ['assemble up', 'this terminal becomes the workspace'],
+  ['assemble web', 'the workspace in a browser tab'],
+  ['assemble up', 'or: this terminal becomes the workspace'],
   ['assemble add claude --mission "port the parser"', 'enlist an agent on a job'],
   ['assemble add codex --mission "write the tests for it"', 'and another, alongside'],
   ['assemble ls', 'see them both working'],
@@ -57,6 +59,7 @@ export function printHelp(): number {
   print(`  ${'--handle <name>'.padEnd(20)} ${dim('name a member yourself')}`);
   print(`  ${'--no-start'.padEnd(20)} ${dim('prepare a member without launching it')}`);
   print(`  ${'--web'.padEnd(20)} ${dim('serve only the browser console, leave the terminal alone')}`);
+  print(`  ${'--no-open'.padEnd(20)} ${dim('with `web`, do not launch a browser')}`);
   print();
   print(bold('a first run'));
   for (const [command, description] of EXAMPLES) {

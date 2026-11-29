@@ -115,13 +115,34 @@ export function Canvas(props: Props): JSX.Element {
     });
   }, [frames]);
 
-  // Fit once, as soon as there is something to fit.
-  const fitted = useRef(false);
+  // Frame the crew whenever the crew or the window changes -- but only while
+  // the operator has not moved the view themselves. Once they have panned or
+  // zoomed, that is where they want to be looking, and nothing should take it
+  // back from them.
+  const touched = useRef(false);
+
+  // Held in a ref so that re-framing is triggered by the crew and the window
+  // only. `fit` itself changes whenever a terminal moves, and a view that
+  // snapped back in the middle of dragging one would be unusable.
+  const fitNow = useRef(fit);
+  fitNow.current = fit;
+
   useEffect(() => {
-    if (fitted.current || members.length === 0) return;
-    fitted.current = true;
-    fit();
-  }, [members.length, fit]);
+    if (touched.current || members.length === 0) return;
+    fitNow.current();
+  }, [members.length]);
+
+  useEffect(() => {
+    const surfaceElement = surface.current;
+    if (!surfaceElement || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(() => {
+      if (!touched.current) fitNow.current();
+    });
+    observer.observe(surfaceElement);
+
+    return () => observer.disconnect();
+  }, []);
 
   const rects = useMemo<Record<string, Rect>>(() => {
     const map: Record<string, Rect> = {
@@ -208,6 +229,7 @@ export function Canvas(props: Props): JSX.Element {
 
   const onSurfaceDown = (event: ReactPointerEvent): void => {
     if (event.button !== 0 || event.target !== event.currentTarget) return;
+    touched.current = true;
     panRef.current = { x: view.x, y: view.y, pointerX: event.clientX, pointerY: event.clientY };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   };
@@ -217,6 +239,7 @@ export function Canvas(props: Props): JSX.Element {
     const box = surface.current?.getBoundingClientRect();
     if (!box) return;
 
+    touched.current = true;
     const scale = Math.min(1.6, Math.max(0.2, view.scale * (event.deltaY < 0 ? 1.08 : 0.926)));
     const px = event.clientX - box.left;
     const py = event.clientY - box.top;
@@ -291,7 +314,14 @@ export function Canvas(props: Props): JSX.Element {
       </div>
 
       <div className="viewport-tools">
-        <button className="ghost" onClick={fit} title="Frame the whole crew">
+        <button
+          className="ghost"
+          onClick={() => {
+            touched.current = false;
+            fit();
+          }}
+          title="Frame the whole crew"
+        >
           fit
         </button>
         <button
